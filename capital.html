@@ -261,6 +261,7 @@
 
         let customers = [], loans = [], transactions = [], cashCapital = 0, capitalHistory = [];
         let currentRole = "", unsubscribe = null, isSaving = false, isProcessing = false, editingEntryId = null;
+        let isDataLoaded = false; // Strict guard against saving before load
 
         function showToast(message, type = 'success', duration = 4000) {
             const existing = document.querySelector('.toast');
@@ -298,22 +299,28 @@
             return str.replace(/[&<>]/g, m => m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;');
         }
 
+        // Protected Data Loader (Never auto-resets DB to zero)
         function loadData() {
             if (unsubscribe) unsubscribe();
             unsubscribe = db.collection(COLLECTION).doc(DOC_ID).onSnapshot(
                 (doc) => {
                     if (doc.exists) {
                         const d = doc.data();
-                        customers = d.customers || []; loans = d.loans || []; transactions = d.transactions || [];
-                        cashCapital = d.cashCapital || 0; capitalHistory = d.capitalHistory || [];
+                        if (Array.isArray(d.customers)) customers = d.customers;
+                        if (Array.isArray(d.loans)) loans = d.loans;
+                        if (Array.isArray(d.transactions)) transactions = d.transactions;
+                        if (typeof d.cashCapital === 'number') cashCapital = d.cashCapital;
+                        if (Array.isArray(d.capitalHistory)) capitalHistory = d.capitalHistory;
+                        
+                        isDataLoaded = true;
                         renderAll();
                         document.getElementById('syncStatus').innerHTML = "☁️ Active";
                         document.getElementById('loadingOverlay').classList.add('hidden');
                     } else {
-                        const initialData = { customers: [], loans: [], transactions: [], cashCapital: 0, capitalHistory: [] };
-                        db.collection(COLLECTION).doc(DOC_ID).set(initialData).catch(err => {
-                            document.getElementById('syncStatus').innerHTML = "❌ Init Error";
-                        });
+                        isDataLoaded = true;
+                        document.getElementById('syncStatus').innerHTML = "⚠️ Empty DB";
+                        document.getElementById('loadingOverlay').classList.add('hidden');
+                        showToast('No existing database found. Add capital to initialize.', 'error');
                     }
                 },
                 (error) => {
@@ -325,14 +332,24 @@
         }
 
         async function saveAll() {
+            if (currentRole !== 'admin') return false;
+            if (!isDataLoaded) {
+                showToast('Database is still loading. Please wait.', 'error');
+                return false;
+            }
             if (isSaving) return false;
+            
             isSaving = true;
             try {
                 document.getElementById('syncStatus').innerHTML = "🔄 Syncing...";
                 const data = { customers, loans, transactions, cashCapital, capitalHistory, lastUpdated: firebase.firestore.FieldValue.serverTimestamp() };
                 await db.collection(COLLECTION).doc(DOC_ID).set(data, { merge: true });
                 document.getElementById('syncStatus').innerHTML = "✅ Synced";
-                setTimeout(() => { if (document.getElementById('syncStatus').innerHTML === "✅ Synced") document.getElementById('syncStatus').innerHTML = "☁️ Active"; }, 2000);
+                setTimeout(() => { 
+                    if (document.getElementById('syncStatus').innerHTML === "✅ Synced") {
+                        document.getElementById('syncStatus').innerHTML = "☁️ Active"; 
+                    }
+                }, 2000);
                 return true;
             } catch (e) {
                 document.getElementById('syncStatus').innerHTML = "❌ Save Error";
@@ -349,8 +366,9 @@
             cashCapital += Math.round(amount);
 
             try {
-                await saveAll();
-                return { success: true, msg: `Added ${Math.round(amount)} successfully!`, entry };
+                const saved = await saveAll();
+                if (!saved) throw new Error("Save blocked");
+                return { success: true, msg: `Added ₹${Math.round(amount)} successfully!`, entry };
             } catch (err) {
                 const idx = capitalHistory.findIndex(e => e.id == entry.id);
                 if (idx !== -1) capitalHistory.splice(idx, 1);
@@ -362,15 +380,16 @@
         async function withdrawCapital(amount, date, remark = '') {
             if (amount <= 0) return { success: false, msg: "Amount must be positive" };
             if (!date) return { success: false, msg: "Please select a date" };
-            if (Math.round(amount) > cashCapital) return { success: false, msg: `Insufficient capital. Available: ${cashCapital}` };
+            if (Math.round(amount) > cashCapital) return { success: false, msg: `Insufficient capital. Available: ₹${cashCapital}` };
 
             const entry = { id: Date.now() + Math.random(), type: 'withdraw', amount: Math.round(amount), date: date, timestamp: new Date().toISOString(), remark: remark || 'Manual Withdrawal' };
             capitalHistory.unshift(entry);
             cashCapital -= Math.round(amount);
 
             try {
-                await saveAll();
-                return { success: true, msg: `Withdrew ${Math.round(amount)} successfully!`, entry };
+                const saved = await saveAll();
+                if (!saved) throw new Error("Save blocked");
+                return { success: true, msg: `Withdrew ₹${Math.round(amount)} successfully!`, entry };
             } catch (err) {
                 const idx = capitalHistory.findIndex(e => e.id == entry.id);
                 if (idx !== -1) capitalHistory.splice(idx, 1);
@@ -402,7 +421,8 @@
             else cashCapital -= Math.round(newAmount);
 
             try {
-                await saveAll();
+                const saved = await saveAll();
+                if (!saved) throw new Error("Save blocked");
                 return { success: true, msg: "Entry updated successfully!", entry: updatedEntry };
             } catch (err) {
                 const newIdx = capitalHistory.findIndex(e => e.id == updatedEntry.id);
@@ -420,14 +440,14 @@
         }
 
         function renderSummary() {
-            const totalInvested = capitalHistory.filter(e => e.type === 'add').reduce((s, e) => s + e.amount, 0);
-            const totalWithdrawn = capitalHistory.filter(e => e.type === 'withdraw').reduce((s, e) => s + e.amount, 0);
+            const totalInvested = capitalHistory.filter(e => e.type === 'add').reduce((s, e) => s + (e.amount || 0), 0);
+            const totalWithdrawn = capitalHistory.filter(e => e.type === 'withdraw').reduce((s, e) => s + (e.amount || 0), 0);
             const netCapital = totalInvested - totalWithdrawn;
 
-            document.getElementById('currentBalance').textContent = cashCapital.toFixed(2);
-            document.getElementById('totalInvested').textContent = totalInvested.toFixed(2);
-            document.getElementById('totalWithdrawn').textContent = totalWithdrawn.toFixed(2);
-            document.getElementById('netCapital').textContent = netCapital.toFixed(2);
+            document.getElementById('currentBalance').textContent = `₹${cashCapital.toFixed(2)}`;
+            document.getElementById('totalInvested').textContent = `₹${totalInvested.toFixed(2)}`;
+            document.getElementById('totalWithdrawn').textContent = `₹${totalWithdrawn.toFixed(2)}`;
+            document.getElementById('netCapital').textContent = `₹${netCapital.toFixed(2)}`;
         }
 
         function renderHistory() {
@@ -451,8 +471,8 @@
                         <td>${index + 1}</td>
                         <td>${formatDateForDisplay(entry.date)}</td>
                         <td>${typeLabel}</td>
-                        <td style="text-align:right; color:${color}; font-weight:bold;">${sign} ${entry.amount.toFixed(2)}</td>
-                        <td style="text-align:right; font-weight:bold;">${entry.runningBalance.toFixed(2)}</td>
+                        <td style="text-align:right; color:${color}; font-weight:bold;">${sign} ₹${entry.amount.toFixed(2)}</td>
+                        <td style="text-align:right; font-weight:bold;">₹${entry.runningBalance.toFixed(2)}</td>
                         <td style="font-size:0.8em; color:#666;">${escapeHtml(entry.remark || '')}</td>
                         <td style="text-align:center;">
                             <button class="btn btn-edit btn-sm edit-entry" data-id="${entry.id}" title="Edit this entry">✏️ Edit</button>
@@ -476,11 +496,16 @@
             if (currentRole === 'admin') {
                 document.querySelectorAll('#mainApp input, #mainApp button').forEach(el => el.disabled = false);
             } else {
-                document.querySelectorAll('#mainApp input, #mainApp button').forEach(el => el.disabled = true);
+                document.querySelectorAll('#mainApp input, #mainApp button').forEach(el => {
+                    if (el.id !== 'refreshBtn' && el.id !== 'pdfReportBtn') {
+                        el.disabled = true;
+                    }
+                });
             }
         }
 
         function openEditModal(entryId) {
+            if (currentRole !== 'admin') return;
             const entry = capitalHistory.find(e => e.id == entryId);
             if (!entry) {
                 showToast('Entry not found', 'error');
@@ -550,7 +575,7 @@
             document.getElementById('withdrawDate').value = today;
 
             document.getElementById('addCapitalBtn').addEventListener('click', async function() {
-                if (isProcessing) return;
+                if (isProcessing || currentRole !== 'admin') return;
                 const amount = parseFloat(document.getElementById('addAmount').value);
                 const date = document.getElementById('addDate').value;
                 if (isNaN(amount) || amount <= 0) { showToast('Please enter a valid amount', 'error'); return; }
@@ -567,12 +592,12 @@
             });
 
             document.getElementById('withdrawBtn').addEventListener('click', async function() {
-                if (isProcessing) return;
+                if (isProcessing || currentRole !== 'admin') return;
                 const amount = parseFloat(document.getElementById('withdrawAmount').value);
                 const date = document.getElementById('withdrawDate').value;
                 if (isNaN(amount) || amount <= 0) { showToast('Please enter a valid amount', 'error'); return; }
                 if (!date) { showToast('Please select a date', 'error'); return; }
-                if (Math.round(amount) > cashCapital) { showToast(`Insufficient capital. Available: ${cashCapital}`, 'error'); return; }
+                if (Math.round(amount) > cashCapital) { showToast(`Insufficient capital. Available: ₹${cashCapital}`, 'error'); return; }
 
                 try {
                     this.disabled = true; this.textContent = '⏳ Withdrawing...'; isProcessing = true;
@@ -590,7 +615,7 @@
             document.getElementById('editModal').addEventListener('click', function(e) { if (e.target === this) closeEditModal(); });
 
             document.getElementById('editSaveBtn').addEventListener('click', async function() {
-                if (isProcessing) return;
+                if (isProcessing || currentRole !== 'admin') return;
                 const amount = parseFloat(document.getElementById('editAmount').value);
                 const date = document.getElementById('editDate').value;
                 const remark = document.getElementById('editRemark').value.trim();
@@ -611,7 +636,7 @@
         }
 
         function unlockApp() {
-            const pwd = document.getElementById('passwordInput').value;
+            const pwd = document.getElementById('passwordInput').value.trim();
             if (pwd === '2') {
                 currentRole = "admin";
                 document.getElementById('passwordModal').style.display = 'none';
@@ -624,7 +649,6 @@
                 document.getElementById('mainApp').style.display = 'block';
                 document.getElementById('loadingOverlay').classList.remove('hidden');
                 loadData(); initEvents();
-                document.querySelectorAll('#mainApp input, #mainApp button').forEach(el => el.disabled = true);
                 showToast('Viewer mode - read only', 'success', 3000);
             } else { document.getElementById('pwdError').textContent = 'Wrong password'; }
         }
