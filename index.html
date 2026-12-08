@@ -68,11 +68,23 @@
         .dash-metric { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dashed var(--border); font-size: 0.88rem; }
         .dash-metric:last-child { border-bottom: none; }
         .dash-metric .val { font-weight: 700; }
+        .dash-metric.highlight-cap { background: #f0f9ff; margin: 4px -8px; padding: 10px 8px; border-radius: 8px; border-bottom: none; }
         .text-green { color: var(--success) !important; }
+        .text-blue { color: var(--primary) !important; }
 
         .alert-card { background: #fffbeb; border-left: 4px solid var(--warning); padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; font-size: 0.82rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
         .alert-card.overdue { background: #fef2f2; border-left-color: var(--danger); }
         .alert-card.overdue .alert-name { color: var(--danger); font-weight: 800; }
+
+        /* Scrollable Recent Transactions Box */
+        .recent-txns-scroll { max-height: 240px; overflow-y: auto; padding-right: 4px; }
+        .recent-txns-scroll::-webkit-scrollbar { width: 5px; }
+        .recent-txns-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+        .recent-txns-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .recent-txn-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border-bottom: 1px solid #f1f5f9; font-size: 0.82rem; }
+        .recent-txn-row:last-child { border-bottom: none; }
+        .badge-in { background: #dcfce7; color: #166534; padding: 2px 7px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
+        .badge-out { background: #fee2e2; color: #991b1b; padding: 2px 7px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
 
         .form-group { margin-bottom: 12px; }
         label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; }
@@ -81,6 +93,7 @@
 
         .btn-primary { background: var(--primary); color: #fff; border: none; padding: 11px; border-radius: 10px; font-weight: 700; font-size: 0.88rem; cursor: pointer; width: 100%; transition: background 0.2s; }
         .btn-primary:active { background: #005f92; }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
         .btn-outline { background: #ffffff; color: var(--primary); border: 1.5px solid var(--primary); padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer; width: 100%; transition: all 0.2s; margin-top: 8px; }
         .btn-outline:active { background: var(--primary-light); }
         .btn-sm { width: auto; padding: 4px 10px; font-size: 0.75rem; border-radius: 6px; border: none; font-weight: 700; cursor: pointer; }
@@ -147,7 +160,7 @@
             <div class="role-pill" id="roleBadge">Admin</div>
         </header>
 
-        <!-- Navigation Tabs: Priority Re-ordered -->
+        <!-- Navigation Tabs -->
         <nav class="tabs-nav">
             <button class="tab-btn active" data-tab="dashboard">📊 Dashboard</button>
             <button class="tab-btn" data-tab="transactions">💳 Payments</button>
@@ -179,6 +192,17 @@
                     <span>📊 Outstanding Principal:</span>
                     <span class="val" id="dashOutstanding">₹0.00</span>
                 </div>
+                
+                <!-- Capital Metrics Added Here -->
+                <div class="dash-metric highlight-cap">
+                    <span>🏦 Total Capital Invested:</span>
+                    <span class="val text-blue" id="dashTotalCapital">₹0.00</span>
+                </div>
+                <div class="dash-metric highlight-cap" style="margin-top: 2px;">
+                    <span>🤝 Per Partner Capital (50%):</span>
+                    <span class="val text-blue" id="dashPartnerCapital">₹0.00</span>
+                </div>
+
                 <div class="dash-metric">
                     <span>📈 Approx Profit :</span>
                     <span class="val text-green" id="dashApproxProfit">₹0.00</span>
@@ -188,7 +212,7 @@
                     <span class="val text-green" id="dashRealisedProfit">₹0.00</span>
                 </div>
                 <div class="dash-metric">
-                    <span>👥 Partner's Share (50%):</span>
+                    <span>👥 Partner's Profit Share (50%):</span>
                     <span class="val" id="dashPartnerShare">₹0.00</span>
                 </div>
 
@@ -196,9 +220,19 @@
                 <button id="moreDetailsBtn" class="btn-outline">📈 Business Analytics</button>
             </div>
 
+            <!-- Due Alerts -->
             <div class="card">
                 <div style="font-weight:700; font-size:0.85rem; color:var(--text-muted); text-transform:uppercase; margin-bottom:10px;">📅 Due Alerts (Next 3 Days)</div>
                 <div id="dueAlertsContainer"></div>
+            </div>
+
+            <!-- Recent Transactions Box (Scrollable) -->
+            <div class="card">
+                <div class="flex-between" style="margin-bottom:10px;">
+                    <span style="font-weight:700; font-size:0.85rem; color:var(--text-muted); text-transform:uppercase;">🕒 Recent Transactions</span>
+                    <span style="font-size:0.72rem; color:var(--text-muted);">Scroll for more</span>
+                </div>
+                <div id="recentTransactionsContainer" class="recent-txns-scroll"></div>
             </div>
         </div>
 
@@ -289,7 +323,7 @@
             <div id="customerList"></div>
         </div>
 
-        <!-- Footer Section with Backup Link & Branding -->
+        <!-- Footer Section -->
         <footer class="footer-section">
             <a href="backup.html" class="btn-backup-link">🛡️ Backup &amp; Restore Hub</a>
             <div class="sync-badge" id="syncStatus">🔄 Connecting to database...</div>
@@ -323,7 +357,7 @@
         let capitalHistory = [];
         let cashCapital = 0;
         let currentRole = "viewer";
-        let isInitialLoad = true;
+        let isDataLoaded = false; // Strict guard against saving before load
         let isSaving = false;
         let unsubscribe = null;
 
@@ -375,12 +409,18 @@
             return parseFloat((pBal * dailyRate * diffDays).toFixed(2));
         }
 
-        function totalDisbursed() { return loans.reduce((s, l) => s + l.principalAmount, 0); }
+        function totalDisbursed() { return loans.reduce((s, l) => s + (l.principalAmount || 0), 0); }
         function totalInterest() { return transactions.reduce((s, t) => s + (t.interestPortion || 0), 0); }
         function totalOutstandingPrincipal() {
             let out = 0;
             loans.forEach(l => { if (l.status !== 'closed') out += getPrincipalRemaining(l); });
             return out;
+        }
+
+        function getNetCapitalInvested() {
+            const invested = capitalHistory.filter(e => e.type === 'add').reduce((s, e) => s + (e.amount || 0), 0);
+            const withdrawn = capitalHistory.filter(e => e.type === 'withdraw').reduce((s, e) => s + (e.amount || 0), 0);
+            return Math.max(0, invested - withdrawn);
         }
 
         function getTotalExpectedForLoan(loan) {
@@ -451,7 +491,7 @@
         }
 
         // ------------------------------------------------------------
-        // DATA LAYER
+        // DATA LAYER (Protected against zero-data overwrites)
         // ------------------------------------------------------------
         function loadData() {
             if (unsubscribe) unsubscribe();
@@ -459,19 +499,21 @@
                 (doc) => {
                     if (doc.exists) {
                         const d = doc.data();
-                        customers = d.customers || [];
-                        loans = d.loans || [];
-                        transactions = d.transactions || [];
-                        capitalHistory = d.capitalHistory || [];
-                        cashCapital = d.cashCapital || 0;
+                        // Guard: Ensure arrays are valid before replacing state
+                        if (Array.isArray(d.customers)) customers = d.customers;
+                        if (Array.isArray(d.loans)) loans = d.loans;
+                        if (Array.isArray(d.transactions)) transactions = d.transactions;
+                        if (Array.isArray(d.capitalHistory)) capitalHistory = d.capitalHistory;
+                        if (typeof d.cashCapital === 'number') cashCapital = d.cashCapital;
                         
-                        isInitialLoad = false;
+                        isDataLoaded = true;
                         renderAll();
                         document.getElementById('syncStatus').innerHTML = "☁️ Database Active";
                         document.getElementById('loadingOverlay').classList.add('hidden');
                     } else {
-                        console.error("Database document not found!");
-                        document.getElementById('syncStatus').innerHTML = "⚠️ DB Offline";
+                        console.warn("Document does not exist yet. Waiting for manual initialization.");
+                        isDataLoaded = true; // Allow first-time creation only if intentionally saved
+                        document.getElementById('syncStatus').innerHTML = "⚠️ Empty DB";
                         document.getElementById('loadingOverlay').classList.add('hidden');
                     }
                 },
@@ -484,8 +526,13 @@
         }
 
         async function saveAll() {
-            if (currentRole !== "admin") return;
-            if (isSaving || isInitialLoad) return;
+            if (currentRole !== "admin") return false;
+            if (!isDataLoaded) {
+                alert("Database is still loading. Please wait a second and try again.");
+                return false;
+            }
+            if (isSaving) return false;
+            
             isSaving = true;
             try {
                 document.getElementById('syncStatus').innerHTML = "🔄 Syncing...";
@@ -498,11 +545,17 @@
                     lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
                 document.getElementById('syncStatus').innerHTML = "✅ Synced";
-                setTimeout(() => { document.getElementById('syncStatus').innerHTML = "☁️ Database Active"; }, 2000);
+                setTimeout(() => { 
+                    if (document.getElementById('syncStatus').innerHTML === "✅ Synced") {
+                        document.getElementById('syncStatus').innerHTML = "☁️ Database Active"; 
+                    }
+                }, 2000);
+                return true;
             } catch (e) {
                 console.error("Save error:", e);
                 document.getElementById('syncStatus').innerHTML = "❌ Save Error";
-                alert("Error updating cloud database.");
+                alert("Error updating cloud database: " + e.message);
+                return false;
             } finally {
                 isSaving = false;
             }
@@ -631,18 +684,27 @@
         function renderDashboard() {
             document.getElementById('dashCustomers').innerText = customers.length;
             document.getElementById('dashActiveLoans').innerText = loans.filter(l => l.status !== 'closed').length;
+            
             const outstandingPrincipal = totalOutstandingPrincipal();
             const invested = totalDisbursed();
+            const netCapitalInvested = getNetCapitalInvested();
+            const partnerCapitalShare = netCapitalInvested / 2;
             const totalProfitAccurate = computeTotalProfitAccurate();
             const profitEarnedRealised = totalInterest();
             const profitPercentAccurate = invested > 0 ? (totalProfitAccurate / invested * 100).toFixed(2) : '0.00';
 
             document.getElementById('dashCash').innerText = `₹${cashCapital.toFixed(2)}`;
             document.getElementById('dashOutstanding').innerText = `₹${outstandingPrincipal.toFixed(2)}`;
+            
+            // Capital & Partner Share
+            document.getElementById('dashTotalCapital').innerText = `₹${netCapitalInvested.toFixed(2)}`;
+            document.getElementById('dashPartnerCapital').innerText = `₹${partnerCapitalShare.toFixed(2)}`;
+
             document.getElementById('dashApproxProfit').innerHTML = `₹${totalProfitAccurate.toFixed(2)} <span style="font-size:0.75rem;">(+${profitPercentAccurate}%)</span>`;
             document.getElementById('dashRealisedProfit').innerText = `₹${profitEarnedRealised.toFixed(2)}`;
-            document.getElementById('dashPartnerShare').innerText = `₹${(profitEarnedRealised/2).toFixed(2)}`;
+            document.getElementById('dashPartnerShare').innerText = `₹${(profitEarnedRealised / 2).toFixed(2)}`;
 
+            // 1. Render Due Alerts
             const alerts = [];
             loans.forEach(loan => {
                 if (loan.status === 'closed') return;
@@ -654,14 +716,77 @@
                 return new Date(a.dueDate) - new Date(b.dueDate);
             });
 
-            const container = document.getElementById('dueAlertsContainer');
-            if (container) {
-                container.innerHTML = alerts.length ? alerts.map(a =>
+            const alertContainer = document.getElementById('dueAlertsContainer');
+            if (alertContainer) {
+                alertContainer.innerHTML = alerts.length ? alerts.map(a =>
                     `<div class="alert-card ${a.isOverdue ? 'overdue' : ''}">
-                        <div><span class="alert-name">${a.customer}</span> (Loan #${a.loanNumber})</div>
+                        <div><span class="alert-name">${escapeHtml(a.customer)}</span> (Loan #${a.loanNumber})</div>
                         <div><strong>${a.methodText}</strong> (Inst #${a.installmentNum}) | Due: <strong>${a.dueDateStr}</strong> ${a.isOverdue ? '⚠️ OVERDUE' : ''}</div>
                     </div>`
                 ).join('') : '<div style="font-size:0.8rem; color:var(--text-muted);">No upcoming dues for next 3 days.</div>';
+            }
+
+            // 2. Render Recent Transactions (Payments + Loan Disbursements combined & sorted)
+            const recentContainer = document.getElementById('recentTransactionsContainer');
+            if (recentContainer) {
+                const activityFeed = [];
+
+                // Add Payments (IN)
+                transactions.forEach(t => {
+                    const loan = getLoan(t.loanId);
+                    const cust = loan ? getCustomer(loan.customerId) : null;
+                    activityFeed.push({
+                        type: 'IN',
+                        name: cust ? cust.name : 'Unknown',
+                        loanNum: loan?.loanNumber || '?',
+                        date: t.date,
+                        sortTime: t.timestamp ? new Date(t.timestamp).getTime() : new Date(t.date).getTime(),
+                        amount: t.amount || 0,
+                        subText: `Repayment${t.remark ? ' · ' + t.remark : ''}`
+                    });
+                });
+
+                // Add Loan Disbursements (OUT)
+                loans.forEach(l => {
+                    const cust = getCustomer(l.customerId);
+                    activityFeed.push({
+                        type: 'OUT',
+                        name: cust ? cust.name : 'Unknown',
+                        loanNum: l.loanNumber || l.id,
+                        date: l.startDate,
+                        sortTime: l.id || new Date(l.startDate).getTime(),
+                        amount: l.principalAmount || 0,
+                        subText: 'Loan Disbursed'
+                    });
+                });
+
+                // Sort newest first and take latest 15 for smooth scrolling
+                activityFeed.sort((a, b) => {
+                    const dateDiff = new Date(b.date) - new Date(a.date);
+                    if (dateDiff !== 0) return dateDiff;
+                    return b.sortTime - a.sortTime;
+                });
+
+                const latestItems = activityFeed.slice(0, 15);
+
+                recentContainer.innerHTML = latestItems.length ? latestItems.map(item => `
+                    <div class="recent-txn-row">
+                        <div>
+                            <div style="font-weight:700; color:var(--text-main);">
+                                ${escapeHtml(item.name)} <span style="font-weight:500; color:var(--text-muted); font-size:0.75rem;">(#${item.loanNum})</span>
+                            </div>
+                            <div style="font-size:0.72rem; color:var(--text-muted);">
+                                ${formatDateDMY(item.date)} · ${escapeHtml(item.subText)}
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-weight:800; color:${item.type === 'IN' ? 'var(--success)' : 'var(--danger)'};">
+                                ${item.type === 'IN' ? '+' : '-'}₹${item.amount.toFixed(2)}
+                            </div>
+                            <span class="${item.type === 'IN' ? 'badge-in' : 'badge-out'}">${item.type === 'IN' ? 'RECEIVED' : 'GIVEN'}</span>
+                        </div>
+                    </div>
+                `).join('') : '<div style="font-size:0.8rem; color:var(--text-muted);">No transactions recorded yet.</div>';
             }
         }
 
@@ -674,7 +799,7 @@
                     <div class="flex-between">
                         <strong>${escapeHtml(c.name)}</strong>
                         <div style="display:flex; align-items:center; gap:6px;">
-                            <span class="role-pill">${c.phone || 'No Phone'}</span>
+                            <span class="role-pill">${escapeHtml(c.phone || 'No Phone')}</span>
                             ${editBtn}
                         </div>
                     </div>
@@ -715,7 +840,7 @@
                 const expectedLine = (loan.method === 3 || loan.method === 4) ? `<div style="font-size:0.78rem; color:var(--primary); font-weight:700;">Remaining: ₹${totalExpectedRemaining.toFixed(2)}</div>` : '';
                 return `<div class="item-card">
                         <div class="flex-between">
-                            <strong>${cust?cust.name:'Unknown'} (Loan #${loan.loanNumber || loan.id})</strong>
+                            <strong>${escapeHtml(cust ? cust.name : 'Unknown')} (Loan #${loan.loanNumber || loan.id})</strong>
                             <span class="role-pill" style="${loan.status==='closed'?'background:#fee2e2; color:#ef4444;':''}">${loan.status.toUpperCase()}</span>
                         </div>
                         <div style="font-size:0.8rem; color:var(--text-muted); margin:4px 0;">Principal: <strong>₹${(loan.principalAmount || 0).toFixed(2)}</strong> | ${methodDesc} | Start: ${formatDateDMY(loan.startDate)}</div>
@@ -728,7 +853,7 @@
             if (txnLoan) {
                 txnLoan.innerHTML = '<option value="">-- Choose Loan Account --</option>' + loans.map(l => {
                     const cust = getCustomer(l.customerId);
-                    return `<option value="${l.id}">#${l.loanNumber || l.id} - ${cust?cust.name:'N/A'} (₹${(l.principalAmount || 0).toFixed(2)})</option>`;
+                    return `<option value="${l.id}">#${l.loanNumber || l.id} - ${escapeHtml(cust ? cust.name : 'N/A')} (₹${(l.principalAmount || 0).toFixed(2)})</option>`;
                 }).join('');
             }
         }
@@ -737,12 +862,12 @@
             const container = document.getElementById('transactionList');
             if (!container) return;
             if (transactions.length === 0) { container.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted);">No payments recorded.</div>'; return; }
-            container.innerHTML = transactions.sort((a, b) => new Date(b.date) - new Date(a.date)).map(txn => {
+            container.innerHTML = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date)).map(txn => {
                 const loan = getLoan(txn.loanId);
                 const cust = loan ? getCustomer(loan.customerId) : null;
                 return `<div class="item-card">
                     <div class="flex-between">
-                        <strong>${cust?cust.name:'Unknown'} (Loan #${loan?.loanNumber || '?'})</strong>
+                        <strong>${escapeHtml(cust ? cust.name : 'Unknown')} (Loan #${loan?.loanNumber || '?'})</strong>
                         <span style="font-weight:700; color:var(--primary);">₹${(txn.amount || 0).toFixed(2)}</span>
                     </div>
                     <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Date: ${formatDateDMY(txn.date)} | Principal: ₹${(txn.principalPortion || 0).toFixed(2)} | Interest: ₹${(txn.interestPortion || 0).toFixed(2)}</div>
@@ -757,10 +882,11 @@
             renderLoans();
             renderTransactions();
 
-            // QPay visibility for admin only
+            // QPay visibility & role propagation
             const qpayTab = document.getElementById('qpayNavTab');
             if (qpayTab) {
                 qpayTab.style.display = currentRole === "admin" ? "inline-flex" : "none";
+                qpayTab.href = `qpay.html?role=${currentRole}`;
             }
 
             if (currentRole === "viewer") {
@@ -785,26 +911,27 @@
                 window.location.href = 'details.html';
             });
 
-            document.getElementById('addCustomerBtn')?.addEventListener('click', () => {
-                if (currentRole !== "admin") return;
+            document.getElementById('addCustomerBtn')?.addEventListener('click', function() {
+                if (currentRole !== "admin" || isSaving) return;
                 const name = document.getElementById('custName').value.trim();
                 if (!name) return alert("Customer name required");
+                
+                this.disabled = true;
                 customers.push({
                     id: Date.now(),
                     name,
                     phone: document.getElementById('custPhone').value.trim(),
                     address: document.getElementById('custAddress').value.trim().slice(0, 150)
                 });
-                saveAll();
+                saveAll().finally(() => { this.disabled = false; });
                 document.getElementById('custName').value = '';
                 document.getElementById('custPhone').value = '';
                 document.getElementById('custAddress').value = '';
                 alert("Customer registered!");
             });
 
-            // Save Edited Customer Details
             document.getElementById('saveCustomerEditBtn')?.addEventListener('click', () => {
-                if (currentRole !== "admin") return;
+                if (currentRole !== "admin" || isSaving) return;
                 const custId = parseInt(document.getElementById('editCustId').value);
                 const cust = getCustomer(custId);
                 if (!cust) return;
@@ -820,6 +947,7 @@
                 document.getElementById('editCustomerModal').classList.add('hidden');
                 renderCustomers();
                 renderLoans();
+                renderDashboard();
                 alert("Customer details updated!");
             });
 
@@ -827,8 +955,8 @@
                 document.getElementById('editCustomerModal').classList.add('hidden');
             });
 
-            document.getElementById('createLoanBtn')?.addEventListener('click', () => {
-                if (currentRole !== "admin") return;
+            document.getElementById('createLoanBtn')?.addEventListener('click', function() {
+                if (currentRole !== "admin" || isSaving) return;
                 const custId = parseInt(document.getElementById('loanCustomerId').value);
                 if (!custId) return alert("Please select customer");
                 const startDate = document.getElementById('loanStartDate').value;
@@ -849,25 +977,34 @@
                         if (!weeklyAmt) return alert("Enter weekly installment amount");
                     }
                 }
+                this.disabled = true;
                 if (createLoan(custId, amount, rate, method, startDate, tenure, weeklyAmt)) {
                     document.getElementById('loanAmount').value = '';
                     alert("Loan disbursed successfully!");
-                } else alert("Failed to disburse loan");
+                } else {
+                    alert("Failed to disburse loan");
+                }
+                setTimeout(() => { this.disabled = false; }, 1000);
             });
 
-            document.getElementById('addTransactionBtn')?.addEventListener('click', () => {
-                if (currentRole !== "admin") return;
+            document.getElementById('addTransactionBtn')?.addEventListener('click', function() {
+                if (currentRole !== "admin" || isSaving) return;
                 const loanId = parseInt(document.getElementById('txnLoanId').value);
                 if (!loanId) return alert("Select loan account");
                 const date = document.getElementById('txnDate').value || new Date().toISOString().slice(0, 10);
                 const amount = parseFloat(document.getElementById('txnAmount').value);
                 if (isNaN(amount) || amount <= 0) return alert("Enter valid payment amount");
+                
+                this.disabled = true;
                 const res = addTransaction(loanId, date, amount, document.getElementById('txnRemark').value);
                 if (res.success) {
                     document.getElementById('txnAmount').value = '';
                     document.getElementById('txnRemark').value = '';
                     alert("Payment recorded!");
-                } else alert(res.msg);
+                } else {
+                    alert(res.msg);
+                }
+                setTimeout(() => { this.disabled = false; }, 1000);
             });
 
             document.getElementById('loanMethod')?.addEventListener('change', (e) => {
